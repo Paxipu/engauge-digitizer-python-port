@@ -1,0 +1,610 @@
+======================================================================
+  ENGAUGE DIGITIZER  -  Python Port
+  Kurzbeschreibung und Bedienungshinweise
+======================================================================
+
+
+======================================================================
+  0. HERKUNFT, ÄNDERUNGEN UND LIZENZ
+======================================================================
+
+Diese Anwendung ist eine geänderte Python-Portierung der im Quellbestand
+enthaltenen C++-Originalversion Engauge Digitizer 13.0.
+
+  Originalautor:    Mark Mitchell
+  Originalprojekt:  https://github.com/markummitchell/engauge-digitizer
+  Copyright:        © Mark Mitchell
+
+Das Original und diese darauf basierende Python-Portierung werden unter den
+Bedingungen der GNU General Public License, Version 2, oder - nach Ihrer Wahl -
+jeder späteren Version weitergegeben (GPL-2.0-or-later). Der vollständige
+Lizenztext befindet sich in der Root-Datei LICENSE. Ein geprüfter Windows-Build
+enthält den Text in beiden EXE-Dateien und liefert ihn zusätzlich byteidentisch
+als dist\LICENSE aus. Im Programm kann er unter Hilfe > Lizenz anzeigen...
+vollständig gelesen und kopiert werden.
+
+Das Programm wird in der Hoffnung bereitgestellt, dass es nützlich ist, jedoch
+ohne jegliche Gewährleistung; insbesondere ohne die stillschweigende
+Gewährleistung der Marktgängigkeit oder Eignung für einen bestimmten Zweck.
+
+
+======================================================================
+  1. ABHÄNGIGKEITEN / PAKETE
+======================================================================
+
+Benötigt wird Python 3.10 oder neuer (empfohlen: 3.11 / 3.12).
+
+Folgende externe Pakete werden verwendet:
+
+  PyQt6 >= 6.4.0
+    Grafische Benutzeroberfläche (Fenster, Dialoge, Canvas, Menüs).
+    Hinweis: Nicht mit PyQt5 oder PySide kompatibel.
+
+  Pillow >= 9.0.0
+    Laden und Verarbeiten von Bilddateien (PNG, JPG, BMP, TIFF, GIF).
+
+  NumPy >= 1.22.0
+    Numerische Berechnungen, Koordinatentransformationen, Polynomfit.
+
+  SciPy >= 1.8.0
+    Erweiterte Kurvenanpassung (nichtlineare Modelle, Splines).
+    Benötigt für: Exponential-, Potenz-, Sigmoid-, Sinus-, Gauss-Fit.
+
+  tzdata >= 2024.1
+    IANA-Zeitzonendaten für reproduzierbare Datums-/Zeitexporte, insbesondere
+    unter Windows und in der Standalone-EXE.
+
+
+  INSTALLATION (einmalig):
+  ------------------------
+  Alle Pakete auf einmal installieren:
+
+      pip install -r requirements.txt
+
+  Oder einzeln:
+
+      pip install PyQt6 Pillow numpy scipy tzdata
+
+  Bei Berechtigungsproblemen unter Windows:
+
+      pip install --user PyQt6 Pillow numpy scipy tzdata
+
+  Unter Linux/macOS ggf. mit pip3:
+
+      pip3 install -r requirements.txt
+
+
+  PROGRAMM STARTEN:
+  -----------------
+      cd engauge_python
+      python main.py
+
+  Als CLI (ohne GUI, Direktexport):
+
+      python main.py --cli datei.dig --export ausgabe.csv
+
+
+======================================================================
+  2. PROGRAMMFUNKTIONEN - KURZÜBERSICHT
+======================================================================
+
+----------------------------------------------------------------------
+  2.1  BILD LADEN
+----------------------------------------------------------------------
+Datei > Bild öffnen (Strg+O)
+
+  Lädt ein Bild (PNG, JPG, BMP, TIFF, GIF) als Grundlage für die
+  Digitalisierung. Das Bild erscheint im Hauptfenster. Beim Laden
+  eines neuen Bildes wird das Dokument zurückgesetzt.
+
+  Alternativ kann eine bestehende .dig-Datei geöffnet werden:
+  Datei > .dig Datei öffnen  –  stellt Bild, Punkte und die unterstützten
+  Projektmodelle wieder her. Berechnete Fit-Ergebnisse und Overlays sind
+  sitzungsbezogen und müssen nach dem Laden neu berechnet werden.
+
+  Ein Bild aus der Zwischenablage wird mit Strg+V eingefügt.
+
+  Ein Bereich eines beliebigen sichtbaren Bildschirminhalts kann ohne
+  vorherige Bilddatei übernommen werden:
+
+    Datei > Bildschirm-Ausschnitt aufnehmen...
+
+  Das Programm blendet sich für die Auswahl aus. Den gewünschten rechteckigen
+  Bereich auf dem Bildschirm aufziehen; nach Abschluss steht er sofort als
+  neues Bild zur Kalibrierung und Digitalisierung bereit. Esc oder ein
+  Rechtsklick bricht die Auswahl ab und lässt das aktuelle Dokument unverändert.
+
+  Unter Windows kann die Aufnahme mit Strg+Umschalt+X auch aus einem PDF,
+  Browser oder anderen Vordergrundprogramm gestartet werden, solange Engauge
+  noch läuft. Engauge darf dabei minimiert sein oder im Hintergrund liegen.
+  Ein- oder ausgeschaltet wird die systemweite Registrierung unter:
+
+    Einstellungen > Systemweiten Aufnahme-Hotkey aktivieren
+
+  Ist Strg+Umschalt+X bereits durch ein anderes Programm oder eine zweite
+  Engauge-Instanz belegt, wird dies in der Statusleiste gemeldet. Die Aufnahme
+  bleibt über Datei > Bildschirm-Ausschnitt aufnehmen erreichbar. Das lokale
+  Kürzel bleibt eingerichtet, kann dann aber vom anderen Programm abgefangen
+  werden.
+  Ein vollständig beendetes Programm kann durch diese Registrierung nicht
+  gestartet werden.
+
+  Der aktuelle geprüfte Release registriert den Hotkey nur unter Windows
+  systemweit. macOS und Linux/X11 benötigen eigene native Backends. Unter
+  Wayland sind zusätzlich die Global-Shortcuts- und Screenshot-Portale des
+  jeweiligen Desktops erforderlich; dort bleibt das Kürzel in diesem Build
+  lokal.
+
+
+----------------------------------------------------------------------
+  2.2  ACHSENPUNKTE SETZEN
+----------------------------------------------------------------------
+Modus-Button: "Achsenpunkte setzen"
+
+  Je nach Dokumentmodus werden 2, 3 oder 4 Achsenpunkte benötigt,
+  damit die Transformation (Bildkoordinaten -> Graphkoordinaten)
+  berechnet werden kann.
+
+  Ablauf:
+    1. Button "Achsenpunkte setzen" aktivieren.
+    2. Auf einen bekannten Punkt im Bild klicken (z.B. Achsenkreuz).
+    3. Im Dialog die entsprechenden Graph-Koordinaten eingeben.
+    4. Wiederholen bis die Statusanzeige "Transformation: OK" zeigt.
+
+  Graphwerte akzeptieren auch wissenschaftliche Notation, zum Beispiel
+  1e-12, 2.5e3 oder -4,2E-6. Dadurch lassen sich insbesondere sehr kleine
+  Zeit-, Strom- und Spannungswerte aus Oszilloskopbildern ohne lange
+  Nullfolgen eingeben.
+
+  Das Statusfeld in der rechten Seitenleiste zeigt den Koordinatentyp und die
+  aktuelle Skalierung von X/Y beziehungsweise Theta/Radius dauerhaft als
+  "Linear" oder "Logarithmisch". Diese Anzeige vor der Kalibrierung prüfen.
+
+  Die Achsenpunkte werden rot mit einem Kreuz markiert.
+
+
+----------------------------------------------------------------------
+  2.3  KURVEN-PUNKTE DIGITALISIEREN
+----------------------------------------------------------------------
+Modus-Button: "Kurven-Punkte setzen"
+
+  Setzt manuelle Punkte entlang einer Kurve im Bild. Erst möglich,
+  wenn die Transformation definiert ist.
+
+  In der Seitenleiste unter "Kurven" kann die aktive Kurve ausgewählt
+  oder mit "+ Neue Kurve" eine weitere hinzugefügt werden.
+  Kurvenpunkte werden blau markiert.
+
+
+----------------------------------------------------------------------
+  2.4  SEGMENT-MODUS (automatische Kurvenerkennung)
+----------------------------------------------------------------------
+Modus-Button: "Segment-Modus"
+
+  Verfolgt einen Kurvenverlauf ausgehend von einer angeklickten Stelle. Farbe
+  und Dicke der Linie werden dazu im lokalen Umfeld automatisch geschätzt.
+
+  Ablauf:
+    1. Bei Bedarf den Bild-Filter konfigurieren (s. 2.8). Farbige Linien
+       erkennt der Klick zusätzlich anhand ihrer lokalen Farbe.
+    2. "Segment-Modus" aktivieren, dann auf oder nahe einer Kurve
+       ins Bild klicken. Ein Fadenkreuz kennzeichnet die gewählte Stelle.
+    3. Der von dort verfolgte, eindeutige Kurvenabschnitt wird als normale
+       blaue Punkte in die aktive Kurve eingetragen. Der unter
+       Einstellungen > Segment-Erkennung gewählte Punktabstand bleibt maßgeblich.
+
+  An Kreuzungen bevorzugt die Verfolgung eine kontinuierliche Richtung und
+  versucht dadurch, horizontale oder vertikale Achsen und Rasterlinien zu
+  überqueren, statt auf sie abzubiegen. Treffen Kurven zusammen oder sind
+  mehrere Fortsetzungen ähnlich plausibel, endet die Automatik vorsorglich
+  am letzten eindeutig erkannten Abschnitt. Das Ergebnis daher vor dem
+Weiterarbeiten kurz visuell prüfen.
+
+  Segmentpunkte sind technisch identisch mit manuell gesetzten Kurvenpunkten
+  und stehen sofort für Wertetabelle, Export und Kurvenanalyse zur Verfügung.
+
+
+----------------------------------------------------------------------
+  2.5  PUNKT-ABGLEICH (DERZEIT AUSGEBLENDET)
+----------------------------------------------------------------------
+  Diese experimentelle Funktion ist in der Oberfläche vorerst ausgeblendet,
+  weil ihr Bedienablauf noch gezielt weiterentwickelt werden muss. Der
+  vorhandene Programmcode sowie die Kompatibilität mit entsprechenden
+  Einstellungen in bestehenden .dig-Dateien wurden ausdrücklich nicht
+  entfernt.
+
+
+----------------------------------------------------------------------
+  2.6  PUNKTE BEARBEITEN UND VERSCHIEBEN
+----------------------------------------------------------------------
+Modus-Button: "Auswahl / Verschieben"
+
+  Im Auswahl-Modus können gesetzte Punkte interaktiv bearbeitet werden:
+
+  Verschieben:
+    Linksklick auf einen Marker halten und ziehen.
+    Der Punkt wird beim Loslassen an der neuen Position gespeichert.
+
+  Bearbeiten (Koordinaten ändern):
+    Doppelklick auf einen Marker öffnet einen Dialog, in dem
+    Screen-Koordinaten eingegeben werden. Graph-Koordinaten sind nur
+    bei Achsenpunkten direkte Eingaben; bei Kurvenpunkten werden sie
+    stets neu aus der Screen-Position berechnet.
+
+  Löschen:
+    Rechtsklick auf einen Marker öffnet ein Kontextmenü mit den
+    Optionen "Punkt bearbeiten..." und "Punkt löschen".
+
+
+----------------------------------------------------------------------
+  2.7  KURVENANALYSE / FUNKTIONS-FIT
+----------------------------------------------------------------------
+Analyse > Kurvenanalyse / Funktions-Fit...
+
+  Berechnet eine mathematische Funktion, die sich an die
+  digitalisierten Punkte anpasst.
+
+  Verfügbare Fit-Methoden:
+    - Auto (AIC-optimal)     : Wählt automatisch das beste Modell
+    - Polynom Grad 1-7       : Lineare bis Grad-7-Polynome
+    - Exponential            : y = a * e^(b*x)
+    - Exponential mit Grenzwert: Lade-/Abklingkurve mit horizontalem Plateau
+    - Hyperbolische Sättigung: Kennlinien mit Plateau (x >= 0)
+    - Robuste Gerade (Theil–Sen): wenig empfindlich gegen einzelne Ausreißer
+    - Potenz                 : y = a * x^b
+    - Logarithmisch          : y = a * ln(x) + b
+    - Sigmoid / Logistisch   : S-Kurve, z.B. für Wachstumskurven
+    - Sinus                  : y = a * sin(b*x + c) + d
+    - Gauss-Glocke           : Normalverteilung / Glockenform
+    - Spline                 : Nicht-parametrische Interpolation
+
+  Ablauf:
+    1. Kurve und Methode auswählen.
+    2. "Berechnen und hinzufügen" klicken.
+    3. Formel, R²-Wert und Fehlermaße werden angezeigt.
+    4. Weitere Fits für andere Kurven oder Methoden können
+       zusätzlich berechnet werden.
+    5. Die berechneten Fit-Kurven werden farbig im Bild eingeblendet.
+
+  In der Tabelle "Alle berechneten Fit-Kurven" können einzelne
+  Fits wieder entfernt werden (Markieren + "Markierten Fit entfernen")
+  oder alle auf einmal ("Alle entfernen").
+
+  Analyse > Fit-Kurven entfernen  löscht alle Fits auf einmal
+  ohne den Dialog zu öffnen.
+
+  Güte-Kennzahlen:
+    R²   = Bestimmtheitsmaß (1.0 = perfekter Fit)
+    RMSE = Mittlerer quadratischer Fehler
+  AIC  = Akaike-Informationskriterium (niedriger = besser)
+
+
+----------------------------------------------------------------------
+  2.7a WERTE DIREKT ANZEIGEN UND KOPIEREN
+----------------------------------------------------------------------
+Analyse > Werte anzeigen und kopieren...
+
+  Zeigt die transformierten Werte der aktiven Kurve oder aller Kurven direkt
+  als Exporttabelle an. Bei "Alle Kurven" stehen die Kurven wie beim
+  CSV-Export in getrennten Spalten nebeneinander. Das Fenster übernimmt alle
+  Interpolationseinstellungen unverändert aus
+  Einstellungen > Export-Optionen. CSV-Datei und Wertefenster enthalten daher
+  dieselben x-Zeilen und dieselben berechneten y-Werte.
+
+  Optional kann ein gleichmäßiges gemeinsames x-Raster erzeugt werden. Die
+  Zwischenwerte werden wahlweise linear zwischen benachbarten Messpunkten oder
+  mit dem gewählten Fit-Verfahren berechnet. Bei einer logarithmischen
+  X-Achse ist dieses Raster gleichmäßig im Logarithmus von x verteilt und
+  deshalb in der normalen Zahlenansicht nicht linear gestuft.
+
+  Zusätzlich kann der X-Abgleich eingeschaltet werden. Er bildet die
+  Vereinigungsmenge der tatsächlich gemessenen x-Werte aller ausgewählten
+  Funktionskurven. Zu jedem dieser x-Werte ergänzt er die y-Werte der anderen
+  Kurven, soweit x innerhalb ihres jeweils eigenen Messbereichs liegt. Das
+  gleichmäßige Raster und der X-Abgleich sind unabhängig voneinander wählbar
+  und können auch gemeinsam verwendet werden.
+
+  Ein an einem Originalpunkt gemessener y-Wert bleibt stets unverändert. Nur
+  fehlende Zwischenwerte werden berechnet. Vor dem ersten und nach dem letzten
+  Punkt der jeweiligen Kurve bleibt die Tabellenzelle leer; die Interpolation
+  führt niemals eine Extrapolation aus.
+
+  Ein Klick auf eine Spaltenüberschrift sortiert die angezeigten Zeilen nach
+  dieser Spalte aufsteigend; ein weiterer Klick schaltet auf absteigend und
+  danach wieder zurück. Die Kopierfunktionen übernehmen die sichtbare
+  Spalten- und Zeilenreihenfolge. Markierte Zeilen oder die gesamte Tabelle
+  können in die Zwischenablage kopiert und direkt in Excel, LibreOffice oder
+  einen Texteditor eingefügt werden. Dezimal- und Feldtrennzeichen entsprechen
+  dabei den Export-Optionen. Es wird keine CSV- oder .dig-Datei benötigt und
+  das Dokument dadurch nicht verändert.
+
+
+----------------------------------------------------------------------
+  2.7b OPTIONALE EXTRAPOLATION
+----------------------------------------------------------------------
+Analyse > Extrapolation anzeigen...
+
+  Nach mindestens einem berechneten Fit kann dessen Formel auf Wunsch links,
+  rechts oder auf beiden Seiten über den gemessenen x-Bereich hinaus angezeigt
+  werden. Die normalen Fits bleiben auf den Messbereich begrenzt; extrapolierte
+  Abschnitte sind als getrennte gestrichelte Linien erkennbar.
+
+  Die Grenzen werden als x-Werte eingegeben und automatisch auf den im Bild
+  erreichbaren Bereich begrenzt. Verlässt der Funktionswert vorher den oberen
+  oder unteren Bildrand oder seinen mathematischen Definitionsbereich, endet
+  die sichtbare Linie dort. Die Extrapolation erzeugt keine Punkte, verändert
+  weder Formel noch Gütewerte oder Export und kann über
+  Analyse > Extrapolationen entfernen separat ausgeblendet werden.
+
+
+----------------------------------------------------------------------
+  2.8  BILD-FILTER
+----------------------------------------------------------------------
+Einstellungen > Bild-Filter...
+
+  Konfiguriert, welche Farbbereiche im Bild als "Kurve" erkannt werden.
+  Nötig für den Segment-Modus und die Filter-Vorschau.
+
+  Modi: Intensität, Farbton (Hue), Sättigung, Helligkeit (Value),
+        Vordergrundfarbe.
+
+  Solange der Dialog geöffnet ist, werden Änderungen an Reglern und Filtermodi
+  automatisch live im Hauptbild angezeigt. So kann der passende Bereich
+  visuell eingestellt werden, bis beispielsweise blasse Rasterlinien
+  verschwinden, die auszuwertende Kurve aber erhalten bleibt. "OK" übernimmt
+  die Einstellung; "Abbrechen" stellt die vorherige Anzeige und Einstellung
+  wieder her.
+
+  Mit dem Button "Filter-Vorschau" in der Seitenleiste wird das
+  gefilterte Bild als halbtransparentes Overlay angezeigt. Ein weiterer
+  Klick blendet die Vorschau wieder aus.
+
+  Enthält ein geladenes .dig-Projekt Einstellungen zur Rasterentfernung,
+  werden horizontale/vertikale oder graphachsenbezogene Rasterlinien vor der
+  Segment- und Punkt-Erkennung entfernt. Unterbrechungen einer Kurve werden
+  dabei – soweit die gespeicherte Schließdistanz es erlaubt – automatisch
+  mit der nativen Grid-Healing-Logik rekonstruiert.
+
+
+----------------------------------------------------------------------
+  2.9  KOORDINATENSYSTEM
+----------------------------------------------------------------------
+Einstellungen > Koordinatensystem...
+
+  Wählt zwischen kartesischen und polaren Koordinaten.
+  Für logarithmische Achsen kann die Skalierung auf "Logarithmisch"
+  gestellt werden (X- und Y-Achse unabhängig). Bei Polar + logarithmischem
+  Radius wird automatisch ein positiver Radius-Ursprung erzwungen.
+
+  Achsen-Kalibrierung:
+    - 2 Punkte: winkeltreue Darstellung mit einheitlichem Maßstab; Drehung
+      ist möglich, unterschiedliche X-/Y-Skalierung und Scherung nicht.
+    - 3 Punkte: allgemeine affine Kalibrierung.
+    - 4 Punkte: getrennte X- und Y-Achsen; genau zwei Punkte als
+      "Nur X-Koordinate definiert" markieren, die beiden anderen sind
+      Y-Punkte.
+
+  Für Polarkoordinaten stehen Grad, Grad/Minuten/Sekunden, NSEW, Gon,
+  Radiant und Umdrehungen als Theta-Einheiten zur Verfügung.
+
+
+----------------------------------------------------------------------
+  2.9a ZOOM UND BILDAUSSCHNITT VERSCHIEBEN
+----------------------------------------------------------------------
+
+  Mit dem Mausrad wird am Fadenkreuz hinein- oder herausgezoomt. Der Bildpunkt
+  direkt unter dem Mauszeiger bleibt dabei fest, auch wenn das vollständig
+  eingepasste Bild anfangs kleiner als die verfügbare Programmfläche ist. So
+  lässt sich ein bestimmter Punkt ohne Sprung zur Bildmitte gezielt erreichen.
+
+  Mit gedrückter mittlerer Maustaste oder durch Rechtsziehen in einem freien
+  Bildbereich kann die vergrößerte Ansicht verschoben werden.
+
+
+----------------------------------------------------------------------
+  2.10  EXPORT ALS CSV
+----------------------------------------------------------------------
+Datei > Als CSV exportieren...  (auch in der Toolbar)
+
+  Exportiert alle Kurvenpunkte als CSV-Datei.
+
+  Wenn zuvor Fits berechnet und die Fit-Ausgabe aktiviert wurde,
+  werden diese als zusätzliche Spalten mit exportiert:
+    - y_fit_[methode]_[kurve]   : Berechneter Fit-Wert
+    - res_[methode]_[kurve]     : Residuum (Messwert minus Fit)
+
+  Die Formel und Güte-Kennzahlen werden als Kommentarzeilen
+  (beginnend mit #) in den Header der CSV geschrieben.
+
+  Export-Einstellungen (Dezimal- und Feldtrennzeichen, Kopfzeile,
+  Interpolation):
+  Einstellungen > Export-Optionen...
+
+  Die Grundeinstellung ist für ein deutsches Excel vorbereitet:
+    - Dezimaltrennzeichen: Komma
+    - CSV-Feldtrennzeichen: Semikolon
+
+  Sobald das Dezimalkomma gewählt wird, schaltet ein eventuell ausgewähltes
+  Komma als CSV-Feldtrenner automatisch auf Semikolon um. Das Komma ist dann
+  in der Liste der Feldtrenner deaktiviert, damit Dezimal- und Feldtrenner
+  nicht miteinander kollidieren. Mit dem Dezimalpunkt kann das Komma wieder
+  als Feldtrenner ausgewählt werden.
+
+  Für Funktionskurven stehen drei zusammenwirkende Export-Optionen bereit:
+    - Gleichmäßiges x-Raster: erzeugt die eingestellte Anzahl gemeinsamer
+      x-Stützstellen. Bei einer logarithmischen X-Achse sind sie logarithmisch
+      gleichmäßig verteilt.
+    - Interpolationsmethode: fehlende y-Werte werden linear zwischen den
+      benachbarten Messpunkten oder anhand des gewählten Fit-Verfahrens
+      berechnet.
+    - X-Werte aller Kurven abgleichen: verwendet zusätzlich die
+      Vereinigungsmenge der gemessenen x-Werte aller Funktionskurven. Damit
+      kann jede Kurvenspalte zu den Messstellen der anderen Kurven einen
+      interpolierten y-Wert erhalten.
+
+  Gleichmäßiges Raster und X-Abgleich sind einzeln optional und miteinander
+  kombinierbar. Vorhandene Original-y-Werte werden dabei nie ersetzt. Für jede
+  Kurve wird nur zwischen ihrem ersten und letzten Messpunkt interpoliert;
+  außerhalb dieses eigenen x-Bereichs bleibt die Zelle leer. Eine
+  Extrapolation findet im CSV-Export ausdrücklich nicht statt.
+
+  Dieselben Einstellungen steuern auch "Werte anzeigen und kopieren": Das
+  Wertefenster übernimmt Dezimal- und Feldtrennzeichen sowie alle
+  Interpolationsoptionen. Dadurch kann sein Inhalt ohne Umweg über eine Datei
+  im identischen Tabellenformat in eine Tabellenkalkulation eingefügt werden.
+
+  Der Export ersetzt eine vorhandene Zieldatei erst nach vollständiger
+  Berechnung. Die aktuell geöffnete .dig-Quelldatei kann nicht versehentlich
+  als CSV-Ziel überschrieben werden.
+
+
+----------------------------------------------------------------------
+  2.11  PROJEKT SPEICHERN UND LADEN
+----------------------------------------------------------------------
+Datei > .dig speichern  (Strg+S)
+Datei > .dig Datei öffnen
+
+  Speichert Bild, Punkte sowie die unterstützten Koordinaten-, Filter-,
+  Segment- und Exporteinstellungen atomisch im XML-basierten .dig-Format
+  der Version 13. Kurvenstile, Einheiten, kurvenspezifische Filter und
+  unterstützte native Modelle werden beim Roundtrip bewahrt. Erweiterungen,
+  die nicht sicher erhalten werden können, sperren das erneute Speichern.
+
+  Unterstützt werden XML-Dateien der Versionen 6 bis 13. Neuere Formate
+  werden sicher abgelehnt. Binäre Altformate vor Version 6 müssen zuerst
+  mit dem C++-Original in XML konvertiert werden.
+
+  Dateien mit mehreren Koordinatensystemen zeigen nur das erste System zur
+  Prüfung an. Speichern, GUI-Export und sämtliche CLI-Auswertungen sind danach
+  absichtlich gesperrt, damit kein Projektteil verloren geht. Dasselbe gilt
+  für semantisch reparierte, nicht verlustfrei interpretierbare Warnfälle.
+
+  Vor dem Öffnen eines anderen Dokuments oder dem Beenden fragt das Programm
+  nach ungespeicherten Änderungen.
+
+
+----------------------------------------------------------------------
+  2.12  EINSTELLUNGEN UND VERZEICHNISSE MERKEN
+----------------------------------------------------------------------
+
+  Das Programm speichert benutzerbezogen die zuletzt verwendeten Verzeichnisse
+  für Laden, Speichern und Export. Der nächste Dateidialog startet dadurch
+  wieder am zuletzt passenden Ort.
+
+  Auch die Einstellungen, die als Standard für ein neues Dokument dienen,
+  werden beim Beenden bewahrt und beim nächsten Start wiederhergestellt. Eine
+  geöffnete .dig-Datei bringt weiterhin ihre eigenen dokumentbezogenen
+  Koordinaten-, Filter-, Segment- und Exporteinstellungen mit; diese werden
+  nicht durch die globalen Standardwerte ersetzt.
+
+  Unter Einstellungen > Sprache lässt sich die gesamte Oberfläche live
+  zwischen Deutsch und English umschalten. Fensterinhalt, gesetzte Punkte,
+  Rückgängig-Verlauf, Fit-Kurven und ungespeicherte Änderungen bleiben dabei
+  erhalten. Die gewählte Sprache wird benutzerbezogen gespeichert und bereits
+  beim nächsten Programmstart aktiviert.
+
+
+======================================================================
+  3. EXE ERSTELLEN (Standalone ohne Python-Installation)
+======================================================================
+
+Mit PyInstaller lässt sich das Programm als eigenständige Windows-EXE
+verpacken – auf dem Zielrechner ist keine Python-Installation nötig.
+
+
+  EINMALIGE VORBEREITUNG:
+  -----------------------
+  PyInstaller installieren (in der Entwicklungsumgebung):
+
+      pip install -r requirements-dev.txt
+
+
+  BUILD STARTEN:
+  --------------
+  Methode A – Batch-Skript (empfohlen):
+
+      Doppelklick auf  build.bat
+
+  Methode B – Manuell in der Kommandozeile:
+
+      cd engauge_python
+      python -m PyInstaller --noconfirm engauge_digitizer.spec
+
+  Vollständiges Ergebnis von Methode A (build.bat):
+
+             engauge_python\dist\EngaugeDigitizer.exe
+             (GUI ohne Konsolenfenster)
+             engauge_python\dist\EngaugeDigitizerCLI.exe
+             (CLI mit sichtbarer Ausgabe für --cli, --dump und --fit)
+             engauge_python\dist\LICENSE
+             (byteidentischer Lizenztext des Originalprojekts)
+             engauge_python\dist\EngaugeDigitizer-Python-Port-13.0-Source.zip
+             (korrespondierender Python-Quellstand mit Buildanweisungen)
+
+  Methode B erzeugt nur die beiden EXE-Dateien und ist deshalb kein
+  vollständiger, zur Weitergabe bestimmter Release-Satz.
+
+
+  HINWEISE ZUM BUILD:
+  -------------------
+  - Das Batch-Skript führt vor dem Build Syntax-, statische und
+    Regressionstests aus.
+    Der manuelle PyInstaller-Aufruf führt diese Prüfungen nicht automatisch
+    aus. Für einen nichtinteraktiven geprüften Build: build.bat --ci
+  - Ein Build dauert wegen der vollständigen Prüfung und Paketierung mehrere
+    Minuten.
+  - Das build\-Verzeichnis (temporäre Dateien) kann nach dem Build
+    gelöscht werden.
+  - Die EXE enthält alle benötigten Python-Abhängigkeiten und Qt-Bibliotheken.
+  - Der GPL-Lizenztext ist in beide EXE-Dateien eingebettet und liegt für den
+    direkten Zugriff zusätzlich als dist\LICENSE neben ihnen.
+  - Das Quellarchiv enthält den vollständigen korrespondierenden Python-
+    Quellstand einschließlich Tests, requirements-Dateien, build.bat,
+    PyInstaller-Spezifikation, README, Anleitung und byteidentischer
+    Root-Lizenz. Build-/dist-Verzeichnisse, Caches, virtuelle Umgebungen,
+    Python-Bytecode, frühere ZIP-Dateien und EXE-Dateien sind ausgeschlossen.
+    Das Batch-Skript prüft die Archivliste, alle Pflichtdateien und die Lizenz,
+    bevor es das Archiv veröffentlicht.
+  - GUI-EXE, CLI-EXE, dist\LICENSE und
+    dist\EngaugeDigitizer-Python-Port-13.0-Source.zip werden gemeinsam über
+    dieselbe Backup-/Rollback-Transaktion veröffentlicht. Bei einer Weitergabe
+    muss das dist-Ergebnis als dieser zusammengehörige Satz aus Binärdateien,
+    Lizenz und Quellarchiv unverändert zusammenbleiben.
+  - Der direkte manuelle PyInstaller-Aufruf erstellt kein geprüftes
+    Quellarchiv. Für einen weitergabefähigen Release-Satz daher build.bat oder
+    nichtinteraktiv build.bat --ci verwenden.
+  - Virenschutz-Software kann fälschlicherweise Alarm schlagen
+    (PyInstaller-EXEs werden manchmal als verdächtig markiert).
+    Ggf. Ausnahme für den dist\-Ordner hinzufügen.
+  - Der Standard-Build erzeugt zwei eigenständige Onefile-EXE-Dateien.
+
+
+======================================================================
+  4. TASTENKÜRZEL / HINWEISE
+======================================================================
+
+  Strg+O          Bild öffnen
+  Strg+S          Projekt speichern
+  Strg+V          Bild aus der Zwischenablage einfügen
+  Strg+Umschalt+X Bildschirm-Ausschnitt aufnehmen; unter Windows bei
+                    aktivierter Einstellung auch systemweit
+  Strg+Z          Letzte Punkt-/Einstellungsänderung rückgängig
+  Mausrad         Zoom im Canvas (zentriert auf Mausposition)
+  Mittlere Taste  Pan / Bild verschieben
+  Doppelklick     Punkt bearbeiten (im Auswahl-Modus)
+  Rechtsklick     Kontextmenü (Bearbeiten / Löschen)
+  F1              Integrierte Hilfe zu allen Programmfunktionen
+
+  Hinweise:
+  - Die Transformation wird erst berechnet, wenn die für den gewählten
+    2-, 3- oder 4-Punkt-Modus nötigen Achsenpunkte gesetzt sind.
+  - Exponential- und Potenz-Fit erfordern positive Y-Werte.
+  - Der Potenz-Fit erfordert außerdem positive X-Werte.
+  - Der Logarithmische Fit erfordert positive X-Werte.
+  - Der Spline-Fit benötigt mindestens 4 Punkte.
+  - AUTO wählt aus allen verfügbaren Modellen das mit dem
+    niedrigsten AIC-Wert (bestes Verhältnis Güte/Komplexität).
+  - Die robuste Theil–Sen-Gerade ist bewusst nur manuell wählbar, weil ihre
+    Stärke der Ausreißerrobustheit nicht sinnvoll über das AIC-Ziel bewertet wird.
+
+======================================================================

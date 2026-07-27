@@ -1,0 +1,5 @@
+PyQt6>=6.4.0
+Pillow>=9.0.0
+numpy>=1.22.0
+scipy>=1.8.0
+tzdata>=2024.1

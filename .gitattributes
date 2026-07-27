@@ -1,0 +1,21 @@
+* text=auto
+
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.github/** text eol=lf
+LICENSE text eol=lf
+*.bat text eol=crlf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# Preserve regression fixtures byte-for-byte; some legacy .dig files are binary.
+test/** -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.jp2 binary
+*.pdf binary
+*.zip binary
+*.exe binary
